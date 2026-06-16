@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(which pyenv *)",
+      "Read(//Library/Frameworks/Python.framework/Versions/**)",
+      "Bash(.venv/bin/pip install *)",
+      "Bash(.venv/bin/python -c \"import openai; print\\('openai', openai.__version__\\)\")",
+      "Bash(.venv/bin/python -c \"import openai, langchain_openai; print\\('openai', openai.__version__, '| langchain-openai', langchain_openai.__version__\\)\")"
+    ]
+  }
+}
