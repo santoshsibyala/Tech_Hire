@@ -46,6 +46,12 @@ TechHire Intel scrapes real AI/ML job postings, embeds them into a vector databa
 
 ---
 
+## Demo
+
+![TechHire Intel Demo](demo.gif)
+
+---
+
 ## Tech Stack
 
 | Layer | Technology | Purpose |
