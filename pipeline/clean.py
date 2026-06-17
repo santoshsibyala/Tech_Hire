@@ -47,6 +47,48 @@ def strip_html(raw_html: str) -> str:
     return text
 
 
+def infer_category(tags: list[str], title: str) -> str:
+    """
+    Classify a job into one of five AI engineering role categories based on
+    its tags and title. This is stored on the job record and included in the
+    embedding text so the RAG pipeline can filter by role type.
+
+    Categories:
+      AI/ML Engineer      — model training, ML frameworks, MLOps
+      AI Frontend Engineer — React/TypeScript + AI integrations (no core ML needed)
+      AI Backend Engineer  — Python/Node APIs + AI services (no core ML needed)
+      AI Fullstack Engineer — full-stack + AI features (no core ML needed)
+      AI Engineer          — general AI/LLM product engineering
+    """
+    tag_set = {t.lower() for t in tags}
+    title_l = title.lower()
+
+    ML_SIGNALS       = {"machine-learning", "deep-learning", "pytorch", "tensorflow",
+                        "scikit-learn", "mlops", "computer-vision", "nlp", "data-science"}
+    FRONTEND_SIGNALS = {"react", "vue", "angular", "frontend", "typescript", "nextjs",
+                        "svelte", "css", "ui", "ux"}
+    BACKEND_SIGNALS  = {"backend", "nodejs", "django", "fastapi", "flask", "golang",
+                        "java", "spring", "postgres", "redis", "devops", "aws", "cloud"}
+    FULLSTACK_SIGNALS= {"full-stack", "fullstack"}
+
+    in_title = lambda *words: any(w in title_l for w in words)
+
+    has_ml       = bool(tag_set & ML_SIGNALS) or in_title("ml engineer", "machine learning", "mlops")
+    has_frontend = bool(tag_set & FRONTEND_SIGNALS) or in_title("frontend", "front-end", "ui engineer")
+    has_backend  = bool(tag_set & BACKEND_SIGNALS) or in_title("backend", "back-end")
+    has_fullstack= bool(tag_set & FULLSTACK_SIGNALS) or in_title("full stack", "fullstack", "full-stack")
+
+    if has_ml:
+        return "AI/ML Engineer"
+    if has_fullstack:
+        return "AI Fullstack Engineer"
+    if has_frontend:
+        return "AI Frontend Engineer"
+    if has_backend:
+        return "AI Backend Engineer"
+    return "AI Engineer"
+
+
 def build_embedding_text(job: dict) -> str:
     """
     Combine the most informative fields into one string for embedding.
@@ -54,6 +96,7 @@ def build_embedding_text(job: dict) -> str:
     which is exactly what we want when comparing against a resume.
     """
     parts = [
+        f"Role Category: {job['category']}",
         f"Job Title: {job['title']}",
         f"Company: {job['company']}",
         f"Location: {job['location']}",
@@ -80,6 +123,7 @@ def clean_job(raw: dict) -> dict | None:
         return None
 
     cleaned = {**raw, "description_clean": description_clean}
+    cleaned["category"] = infer_category(raw.get("tags", []), raw.get("title", ""))
     cleaned["text_for_embedding"] = build_embedding_text(cleaned)
     return cleaned
 

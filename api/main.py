@@ -16,6 +16,7 @@ Run:
     uvicorn api.main:app --reload --port 8000
 """
 
+import io
 import json
 import sys
 from contextlib import asynccontextmanager
@@ -26,9 +27,41 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+# Resume text extraction
+import pypdf
+import docx as python_docx
+
 # Allow imports from project root
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from agent.resume_agent import build_agent, get_rag_chain
+
+# ── File text extraction ──────────────────────────────────────────────────────
+
+SUPPORTED_TYPES = {
+    "application/pdf": ".pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/msword": ".doc",
+    "text/plain": ".txt",
+}
+
+
+def extract_text(content: bytes, filename: str) -> str:
+    """Extract plain text from a .txt, .pdf, or .docx resume file."""
+    name = filename.lower()
+    if name.endswith(".pdf"):
+        reader = pypdf.PdfReader(io.BytesIO(content))
+        pages = [page.extract_text() or "" for page in reader.pages]
+        return "\n".join(pages).strip()
+    if name.endswith(".docx"):
+        doc = python_docx.Document(io.BytesIO(content))
+        return "\n".join(p.text for p in doc.paragraphs).strip()
+    if name.endswith(".txt"):
+        return content.decode("utf-8", errors="replace").strip()
+    raise HTTPException(
+        status_code=415,
+        detail=f"Unsupported file type. Upload a .pdf, .docx, or .txt file.",
+    )
+
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 
@@ -116,6 +149,7 @@ class Job(BaseModel):
     salary_min: Optional[int]
     salary_max: Optional[int]
     date_posted: str
+    category: Optional[str] = None
 
 
 class JobsResponse(BaseModel):
@@ -140,14 +174,16 @@ def health():
 @app.get("/jobs", response_model=JobsResponse)
 def list_jobs(
     tag: Optional[str] = None,
+    category: Optional[str] = None,
     page: int = 1,
     page_size: int = 20,
 ):
     """
-    List jobs from the database with optional tag filtering and pagination.
+    List jobs from the database with optional filtering and pagination.
 
     Query params:
       tag       — filter by tag (e.g. ?tag=python)
+      category  — filter by role category (e.g. ?category=AI+Fullstack+Engineer)
       page      — page number (1-indexed)
       page_size — results per page (default 20, max 100)
     """
@@ -158,6 +194,12 @@ def list_jobs(
         filtered = [
             j for j in filtered
             if any(tag.lower() in t.lower() for t in j.get("tags", []))
+        ]
+
+    if category:
+        filtered = [
+            j for j in filtered
+            if j.get("category", "").lower() == category.lower()
         ]
 
     total = len(filtered)
@@ -179,6 +221,7 @@ def list_jobs(
                 salary_min=j.get("salary_min"),
                 salary_max=j.get("salary_max"),
                 date_posted=j.get("date_posted", ""),
+                category=j.get("category"),
             )
             for j in page_jobs
         ],
@@ -211,7 +254,7 @@ async def analyze_resume(
 
     Accepts either:
       - resume_text: plain text pasted into a form field
-      - file: a .txt file upload
+      - file: a .pdf, .docx, or .txt file upload
 
     Returns a structured markdown analysis covering:
     profile summary, market demand, strengths, gaps, recommendations, salary.
@@ -220,10 +263,8 @@ async def analyze_resume(
     """
     # Resolve resume text from whichever input was provided
     if file is not None:
-        if not file.filename.endswith(".txt"):
-            raise HTTPException(status_code=400, detail="Only .txt files are supported")
         content = await file.read()
-        text = content.decode("utf-8").strip()
+        text = extract_text(content, file.filename or "resume.txt")
     elif resume_text:
         text = resume_text.strip()
     else:

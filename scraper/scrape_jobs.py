@@ -26,8 +26,18 @@ OUTPUT_PATH = Path(__file__).parent.parent / "data" / "jobs.json"
 # RemoteOK API endpoint — append a tag to filter results
 REMOTEOK_API = "https://remoteok.com/api"
 
-# Tags to query; each request returns jobs for that tag
-TAGS = ["ai", "machine-learning", "llm", "python", "deep-learning"]
+# Tags to query; each request returns jobs for that tag.
+# Grouped by role type so we cover the full spectrum of AI engineering roles:
+TAGS = [
+    # ── Core AI/ML ──────────────────────────────────
+    "ai", "machine-learning", "llm", "deep-learning",
+    # ── AI Frontend ─────────────────────────────────
+    "react", "typescript", "frontend",
+    # ── AI Backend ──────────────────────────────────
+    "python", "nodejs", "backend",
+    # ── AI Fullstack ────────────────────────────────
+    "full-stack",
+]
 
 # Polite delay between requests (RemoteOK asks for >= 1s)
 REQUEST_DELAY = 1.5
