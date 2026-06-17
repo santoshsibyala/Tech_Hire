@@ -112,12 +112,17 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_origins = [
+    "http://localhost:5173",   # Vite dev server
+    "http://localhost:3000",
+]
+# FRONTEND_URL is set in Railway/Vercel to the deployed frontend origin
+if os.environ.get("FRONTEND_URL"):
+    _origins.append(os.environ["FRONTEND_URL"])
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",   # Vite dev server
-        "http://localhost:3000",   # CRA dev server
-    ],
+    allow_origins=_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

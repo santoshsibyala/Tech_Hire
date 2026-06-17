@@ -2,7 +2,10 @@
 __pycache__/
 *.pyc
 .venv/
-chroma_db/
-data/
 node_modules/
 .DS_Store
+
+# Keep jobs.json and chroma_db in git so Railway has the data at deploy time
+# Personal/generated files in data/ are still excluded
+data/sample_resume.txt
+data/gap_analysis.md

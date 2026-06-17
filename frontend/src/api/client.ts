@@ -1,4 +1,6 @@
-const BASE = '/api'
+// In dev: Vite proxies /api → localhost:8000 (see vite.config.ts)
+// In production: set VITE_API_URL to your Railway backend URL
+const BASE = import.meta.env.VITE_API_URL ?? '/api'
 
 export interface Job {
   id: string
