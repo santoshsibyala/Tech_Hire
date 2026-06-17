@@ -30,9 +30,12 @@ MIN_DESCRIPTION_CHARS = 100  # jobs shorter than this are usually noise
 # ── Cleaning helpers ──────────────────────────────────────────────────────────
 
 def strip_html(raw_html: str) -> str:
-    """Remove HTML tags and decode entities, returning plain text."""
+    """Remove HTML tags, decode entities, and return plain text."""
     if not raw_html:
         return ""
+    # unescape first so &amp; → & before BeautifulSoup processes it
+    import html as html_lib
+    raw_html = html_lib.unescape(raw_html)
     soup = BeautifulSoup(raw_html, "html.parser")
     text = soup.get_text(separator=" ")
     # Replace non-breaking spaces (common in HTML) with regular spaces
@@ -84,6 +87,7 @@ def clean_job(raw: dict) -> dict | None:
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 def main() -> None:
+    """Clean raw jobs.json in place and print a summary + sample."""
     print("=== TechHire Intel — Data Cleaner ===\n")
 
     with open(DATA_PATH, encoding="utf-8") as f:
